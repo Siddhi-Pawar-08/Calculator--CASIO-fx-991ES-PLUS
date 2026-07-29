@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CASIO fx-991ES PLUS — Virtual Calculator</title>
+<style>
+/* =========================================================================
+   CASIO fx-991ES PLUS (3rd Edition) — Virtual Calculator
+   Single-file replica: HTML structure + CSS skin + JS calculation engine.
+   ========================================================================= */
+
+:root{
+  --case-light:#d7d9dc;
+  --case-mid:#b9bcc0;
+  --case-dark:#3a3c40;
+  --screen-panel:#2b2d30;
+  --lcd-bg:#aab89f;
+  --lcd-bg-dark:#9db092;
+  --lcd-text:#1c2318;
+  --key-num-bg:#ffffff;
+  --key-num-bg-lo:#e4e5e7;
+  --key-num-text:#111214;
+  --key-fn-bg:#5b5e63;
+  --key-fn-bg-lo:#46484c;
+  --key-fn-text:#f5f5f5;
+  --key-op-bg:#333538;
+  --key-op-bg-lo:#222325;
+  --key-op-text:#ffffff;
+  --key-eq-bg:#2f6f6b;
+  --key-eq-bg-lo:#235450;
+  --shift-color:#e0a825;
+  --alpha-color:#d64b3d;
+  --nav-bg:#26282b;
+  font-family: "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+*{ box-sizing:border-box; }
+
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  background:radial-gradient(ellipse at top, #3c3f44 0%, #17181a 70%);
+  padding:24px 12px 60px;
+}
+
+.page-title{
+  color:#cfd2d6;
+  font-size:13px;
+  letter-spacing:2px;
+  text-transform:uppercase;
+  opacity:.65;
+}
+
+/* ---------- Outer shell ---------- */
+.calculator{
+  width:380px;
+  max-width:94vw;
+  background:linear-gradient(160deg,var(--case-light),var(--case-mid) 60%,#a7aaae);
+  border-radius:18px;
+  padding:16px 14px 20px;
+  box-shadow:0 25px 50px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.4);
+  user-select:none;
+}
+
+.brand-row{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  padding:0 4px 8px;
+}
+.brand-row .brand{
+  font-weight:800;
+  font-size:15px;
+  color:#1c1d1f;
+  letter-spacing:1px;
+}
+.brand-row .model{
+  font-size:11px;
+  font-weight:700;
+  color:#3a3c40;
+}
+.brand-row .edition{
+  font-size:8px;
+  color:#5a5c60;
+  display:block;
+  text-align:right;
+}
+
+/* ---------- LCD screen ---------- */
+.lcd-frame{
+  background:var(--screen-panel);
+  border-radius:8px;
+  padding:10px 10px 6px;
+  box-shadow:inset 0 3px 8px rgba(0,0,0,.6);
+  position:relative;
+  margin-bottom:14px;
+}
+.solar{
+  position:absolute;
+  top:6px; right:12px;
+  width:46px; height:14px;
+  background:repeating-linear-gradient(90deg,#1a3a8f 0 4px,#13286b 4px 8px);
+  border-radius:2px;
+  opacity:.85;
+}
+.lcd{
+  background:linear-gradient(180deg,var(--lcd-bg),var(--lcd-bg-dark));
+  border-radius:4px;
+  padding:8px 10px 10px;
+  min-height:92px;
+  font-family:"Courier New", monospace;
+  color:var(--lcd-text);
+  position:relative;
+  overflow:hidden;
+}
+.status-bar{
+  display:flex;
+  gap:8px;
+  font-size:9px;
+  font-weight:700;
+  height:12px;
+  margin-bottom:4px;
+  letter-spacing:1px;
+}
+.status-bar .indicator{ opacity:.15; transition:opacity .1s; }
+.status-bar .indicator.active{ opacity:1; }
+
+.screen-line{
+  width:100%;
+  overflow-x:auto;
+  white-space:nowrap;
+  scrollbar-width:none;
+}
+.screen-line::-webkit-scrollbar{ display:none; }
+
+.expr-line{
+  font-size:14px;
+  min-height:18px;
+  opacity:.85;
+  text-align:right;
+}
+.result-line{
+  font-size:26px;
+  font-weight:700;
+  text-align:right;
+  min-height:32px;
+  margin-top:2px;
+}
+.result-line.error{ color:#7a1f1f; font-size:18px; }
+
+.cursor{
+  display:inline-block;
+  width:2px;
+  background:var(--lcd-text);
+  animation:blink 1s step-start infinite;
+  margin-left:1px;
+  height:14px;
+  vertical-align:middle;
+}
+@keyframes blink{ 50%{ opacity:0; } }
+
+/* ---------- Keys ---------- */
+.keys{ display:flex; flex-direction:column; gap:6px; }
+.key-row{ display:flex; gap:6px; }
+.key-row.cols5 > *{ flex:1; }
+
+button.key{
+  border:none;
+  border-radius:8px;
+  padding:0;
+  height:34px;
+  font-size:12.5px;
+  font-weight:600;
+  cursor:pointer;
+  position:relative;
+  background:linear-gradient(180deg,var(--key-fn-bg),var(--key-fn-bg-lo));
+  color:var(--key-fn-text);
+  box-shadow:0 2px 0 rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.15);
+  transition:transform .04s ease, box-shadow .04s ease, filter .1s ease;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  line-height:1.05;
+}
+button.key .lbl-shift{
+  position:absolute;
+  top:1px; left:4px;
+  font-size:7px;
+  color:var(--shift-color);
+  font-weight:700;
+}
+button.key .lbl-alpha{
+  position:absolute;
+  top:1px; right:4px;
+  font-size:7px;
+  color:var(--alpha-color);
+  font-weight:700;
+}
+button.key:hover{ filter:brightness(1.12); }
+button.key:active,
+button.key.pressed{
+  transform:translateY(2px);
+  box-shadow:0 0 0 rgba(0,0,0,.35), inset 0 1px 4px rgba(0,0,0,.4);
+  filter:brightness(.95);
+}
+
+button.key.num{ background:linear-gradient(180deg,var(--key-num-bg),var(--key-num-bg-lo)); color:var(--key-num-text); font-size:15px; font-weight:700; }
+button.key.op{ background:linear-gradient(180deg,var(--key-op-bg),var(--key-op-bg-lo)); color:var(--key-op-text); font-size:16px; }
+button.key.eq{ background:linear-gradient(180deg,var(--key-eq-bg),var(--key-eq-bg-lo)); color:#fff; font-size:15px; }
+button.key.shift{ background:linear-gradient(180deg,#f0c250,var(--shift-color)); color:#2a1c00; }
+button.key.alpha{ background:linear-gradient(180deg,#e8695c,var(--alpha-color)); color:#fff; }
+button.key.wide2{ flex:2; }
+button.key.on{ background:linear-gradient(180deg,#c94b3f,#8f2e26); color:#fff; }
+
+/* nav (d-pad) */
+.nav-wrap{
+  flex:0 0 96px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.nav-pad{
+  width:88px; height:64px;
+  position:relative;
+  background:radial-gradient(circle at center, var(--case-mid) 30%, var(--nav-bg) 32%, var(--nav-bg) 100%);
+  border-radius:50%;
+}
+.nav-pad button{
+  position:absolute;
+  border:none;
+  background:transparent;
+  color:#dcdde0;
+  font-size:11px;
+  cursor:pointer;
+  width:28px; height:22px;
+}
+.nav-pad button:hover{ color:#fff; }
+.nav-pad .nav-up{ top:0; left:30px; }
+.nav-pad .nav-down{ bottom:0; left:30px; }
+.nav-pad .nav-left{ left:0; top:21px; }
+.nav-pad .nav-right{ right:0; top:21px; }
+.nav-center{
+  position:absolute; top:21px; left:30px; width:28px; height:22px;
+  border-radius:50%; background:var(--screen-panel);
+}
+
+.side-flex{ display:flex; flex-direction:column; gap:6px; flex:0 0 60px; }
+
+footer.note{
+  max-width:420px;
+  color:#9a9da2;
+  font-size:11.5px;
+  line-height:1.5;
+  text-align:center;
+}
+footer.note b{ color:#c7cad0; }
+</style>
+</head>
+<body>
+
+<div class="page-title">Virtual Scientific Calculator</div>
+
+<div class="calculator" id="calculator">
+  <div class="brand-row">
+    <span class="brand">CASIO</span>
+    <div>
+      <span class="model">fx&#8209;991ES PLUS</span>
+      <span class="edition">NATURAL&nbsp;DISPLAY&nbsp;&middot;&nbsp;3rd&nbsp;Ed.</span>
+    </div>
+  </div>
+
+  <div class="lcd-frame">
+    <div class="solar"></div>
+    <div class="lcd">
+      <div class="status-bar">
+        <span class="indicator" id="ind-shift">SHIFT</span>
+        <span class="indicator" id="ind-alpha">ALPHA</span>
+        <span class="indicator active" id="ind-angle">DEG</span>
+        <span class="indicator" id="ind-mem">M</span>
+        <span class="indicator active" id="ind-mode">COMP</span>
+      </div>
+      <div class="screen-line expr-line" id="exprLine">&nbsp;</div>
+      <div class="screen-line result-line" id="resultLine">0</div>
+    </div>
+  </div>
+
+  <div class="keys" id="keys">
+
+    <!-- Row 1: mode controls -->
+    <div class="key-row cols5">
+      <button class="key shift" data-key="SHIFT">SHIFT</button>
+      <button class="key alpha" data-key="ALPHA">ALPHA</button>
+      <button class="key" data-key="MODE">MODE<span class="lbl-shift">SETUP</span></button>
+      <button class="key" data-key="LEFT">&#9664;</button>
+      <button class="key" data-key="RIGHT">&#9654;</button>
+    </div>
+
+    <!-- Row 2: nav pad + del/ac -->
+    <div class="key-row">
+      <div class="side-flex">
+        <button class="key" data-key="UP">&#9650;</button>
+        <button class="key" data-key="DOWN">&#9660;</button>
+      </div>
+      <div class="nav-wrap">
+        <div class="nav-pad">
+          <div class="nav-center"></div>
+          <button class="nav-up" data-key="UP">&#9650;</button>
+          <button class="nav-down" data-key="DOWN">&#9660;</button>
+          <button class="nav-left" data-key="LEFT">&#9664;</button>
+          <button class="nav-right" data-key="RIGHT">&#9654;</button>
+        </div>
+      </div>
+      <div class="side-flex">
+        <button class="key on" data-key="DEL">DEL</button>
+        <button class="key on" data-key="AC">AC<span class="lbl-shift">OFF</span></button>
+      </div>
+    </div>
+
+    <!-- Row 3 -->
+    <div class="key-row cols5">
+      <button class="key" data-key="INV">x<sup>-1</sup><span class="lbl-shift">&#8749;</span></button>
+      <button class="key" data-key="SQ">x<sup>2</sup><span class="lbl-shift">x&sup3;</span></button>
+      <button class="key" data-key="POW">x<sup>y</sup><span class="lbl-shift">&#8319;&radic;</span></button>
+      <button class="key" data-key="SQRT">&radic;<span class="lbl-shift">&#8731;</span></button>
+      <button class="key" data-key="FACT">x!</button>
+    </div>
+
+    <!-- Row 4 -->
+    <div class="key-row cols5">
+      <button class="key" data-key="LOG">log<span class="lbl-shift">10<sup>x</sup></span></button>
+      <button class="key" data-key="LN">ln<span class="lbl-shift">e<sup>x</sup></span></button>
+      <button class="key" data-key="SIN">sin<span class="lbl-shift">sin<sup>-1</sup></span></button>
+      <button class="key" data-key="COS">cos<span class="lbl-shift">cos<sup>-1</sup></span></button>
+      <button class="key" data-key="TAN">tan<span class="lbl-shift">tan<sup>-1</sup></span></button>
+    </div>
+
+    <!-- Row 5 -->
+    <div class="key-row cols5">
+      <button class="key" data-key="LPAREN">(</button>
+      <button class="key" data-key="RPAREN">)</button>
+      <button class="key" data-key="COMMA">,</button>
+      <button class="key" data-key="STO">STO</button>
+      <button class="key" data-key="RCL">RCL<span class="lbl-shift">MC</span></button>
+    </div>
+
+    <!-- Row 6 -->
+    <div class="key-row cols5">
+      <button class="key" data-key="PI">&pi;</button>
+      <button class="key" data-key="E_CONST">e</button>
+      <button class="key" data-key="ANS">Ans</button>
+      <button class="key" data-key="MPLUS">M+</button>
+      <button class="key" data-key="MMINUS">M-</button>
+    </div>
+
+    <!-- Row 7 -->
+    <div class="key-row cols5">
+      <button class="key num" data-key="7">7</button>
+      <button class="key num" data-key="8">8</button>
+      <button class="key num" data-key="9">9</button>
+      <button class="key op" data-key="DIV">&divide;</button>
+      <button class="key" data-key="FRAC">a b/c</button>
+    </div>
+
+    <!-- Row 8 -->
+    <div class="key-row cols5">
+      <button class="key num" data-key="4">4</button>
+      <button class="key num" data-key="5">5</button>
+      <button class="key num" data-key="6">6</button>
+      <button class="key op" data-key="MUL">&times;</button>
+      <button class="key" data-key="PERCENT">%</button>
+    </div>
+
+    <!-- Row 9 -->
+    <div class="key-row cols5">
+      <button class="key num" data-key="1">1</button>
+      <button class="key num" data-key="2">2</button>
+      <button class="key num" data-key="3">3</button>
+      <button class="key op" data-key="SUB">&minus;</button>
+      <button class="key" data-key="EXP10">&times;10<sup>x</sup></button>
+    </div>
+
+    <!-- Row 10 -->
+    <div class="key-row cols5">
+      <button class="key num wide2" data-key="0">0</button>
+      <button class="key num" data-key="DOT">.</button>
+      <button class="key" data-key="NEG">(-)</button>
+      <button class="key op" data-key="ADD">+</button>
+      <button class="key eq" data-key="EQUALS">=</button>
+    </div>
+
+  </div>
+</div>
+
+<footer class="note">
+  Keyboard supported: digits, <b>+ - * / ^ ( )</b>, <b>Enter</b> = <kbd>=</kbd>,
+  <b>Backspace</b> = <kbd>DEL</kbd>, <b>Escape</b> = <kbd>AC</kbd>.
+  Root template: enter the index, press <b>SHIFT+x&#8319;</b>, then the radicand
+  followed by <b>)</b> &mdash; e.g. <code>3 &#8319;&radic;( 8 ) =</code> gives 2.
+  Fraction key inserts a division; nth-root and log/ln 10<sup>x</sup>/e<sup>x</sup> are reached via SHIFT.
+</footer>
+
+<script>
+/* =========================================================================
+   SECTION 1 — MATH ENGINE
+   Tokenizer -> implicit-multiplication pass -> recursive-descent parser
+   -> evaluator. Operates on the human-readable expression string that is
+   built up on the LCD, so what you see is exactly what gets evaluated.
+   ========================================================================= */
+(function(){
+
+  "use strict";
+
+  // ---- custom error type so the UI can show CASIO-style error messages ----
+  function CalcError(msg){ this.message = msg; }
+  CalcError.prototype = Object.create(Error.prototype);
+
+  // Recognised multi-character tokens, longest first so e.g. "sin-1(" is
+  // matched before the bare "s" would ever be considered.
+  const FUNCTION_TOKENS = [
+    "sin\u207B\u00B9(", "cos\u207B\u00B9(", "tan\u207B\u00B9(",
+    "sin(", "cos(", "tan(", "log(", "ln(",
+    "10^(", "e^(", "\u221B(", "\u221A(", "\u02E3\u221A("
+  ];
+  const SYMBOL_TOKENS = [
+    "Ans", "\u03C0", "e", "M",
+    "\u00B2", "\u00B3", "\u207B\u00B9", "!", "%",
+    "(", ")", ",", "+", "-", "\u00D7", "\u00F7", "^", "E"
+  ];
+
+  function tokenize(raw){
+    const tokens = [];
+    let i = 0;
+    outer:
+    while (i < raw.length){
+      const ch = raw[i];
+
+      if (ch === " "){ i++; continue; }
+
+      // numbers (integer or decimal)
+      if (/[0-9.]/.test(ch)){
+        let j = i;
+        let sawDot = false;
+        while (j < raw.length && /[0-9.]/.test(raw[j])){
+          if (raw[j] === ".") { if (sawDot) break; sawDot = true; }
+          j++;
+        }
+        tokens.push({ type:"NUM", value: raw.slice(i, j) });
+        i = j;
+        continue;
+      }
+
+      for (const f of FUNCTION_TOKENS){
+        if (raw.startsWith(f, i)){ tokens.push({ type:"FUNC", value:f }); i += f.length; continue outer; }
+      }
+      for (const s of SYMBOL_TOKENS){
+        if (raw.startsWith(s, i)){ tokens.push({ type:"SYM", value:s }); i += s.length; continue outer; }
+      }
+
+      throw new CalcError("Syntax ERROR");
+    }
+    return tokens;
+  }
+
+  // Insert an implicit multiplication token between a value-ending token
+  // and a value-starting token, e.g. "2(3+4)" -> 2 × (3+4), "2\u03C0" -> 2 × π.
+  function insertImplicitMultiplication(tokens){
+    const VALUE_END = new Set(["NUM_END", ")", "\u00B2", "\u00B3", "\u207B\u00B9", "!", "%"]);
+    const out = [];
+    for (let k = 0; k < tokens.length; k++){
+      const tok = tokens[k];
+      if (out.length){
+        const prev = out[out.length - 1];
+        const prevEndsValue =
+          prev.type === "NUM" ||
+          (prev.type === "SYM" && (prev.value === ")" || prev.value === "\u00B2" || prev.value === "\u00B3" || prev.value === "\u207B\u00B9" || prev.value === "!" || prev.value === "%")) ||
+          (prev.type === "SYM" && (prev.value === "\u03C0" || prev.value === "e" || prev.value === "Ans" || prev.value === "M"));
+        const curStartsValue =
+          tok.type === "NUM" || tok.type === "FUNC" ||
+          (tok.type === "SYM" && (tok.value === "(" || tok.value === "\u03C0" || tok.value === "e" || tok.value === "Ans" || tok.value === "M"));
+        // Never insert '*' right before the nth-root operator "\u02E3\u221A(" — it
+        // is a postfix-style operator that consumes the preceding number as index.
+        const isRootOp = tok.type === "FUNC" && tok.value === "\u02E3\u221A(";
+        if (prevEndsValue && curStartsValue && !isRootOp){
+          out.push({ type:"SYM", value:"\u00D7" });
+        }
+      }
+      out.push(tok);
+    }
+    return out;
+  }
+
+  // ---- angle helpers, driven by the current angle mode ----
+  function toRad(x, mode){
+    if (mode === "RAD") return x;
+    if (mode === "GRA") return x * Math.PI / 200;
+    return x * Math.PI / 180; // DEG
+  }
+  function fromRad(x, mode){
+    if (mode === "RAD") return x;
+    if (mode === "GRA") return x * 200 / Math.PI;
+    return x * 180 / Math.PI; // DEG
+  }
+
+  function factorial(n){
+    if (!Number.isFinite(n) || n < 0 || Math.abs(n - Math.round(n)) > 1e-9) throw new CalcError("Math ERROR");
+    n = Math.round(n);
+    if (n > 170) throw new CalcError("Math ERROR");
+    let r = 1;
+    for (let k = 2; k <= n; k++) r *= k;
+    return r;
+  }
+
+  // ---- recursive-descent parser / evaluator ----
+  function Parser(tokens, ctx){
+    this.toks = tokens;
+    this.pos = 0;
+    this.ctx = ctx; // { angleMode, ans, memory }
+  }
+  Parser.prototype.peek = function(){ return this.toks[this.pos]; };
+  Parser.prototype.next = function(){ return this.toks[this.pos++]; };
+  Parser.prototype.isSym = function(v){ const t = this.peek(); return t && t.type === "SYM" && t.value === v; };
+  Parser.prototype.expectSym = function(v){
+    if (!this.isSym(v)) throw new CalcError("Syntax ERROR");
+    this.pos++;
+  };
+
+  Parser.prototype.parseExpression = function(){
+    let left = this.parseTerm();
+    while (this.isSym("+") || this.isSym("-")){
+      const op = this.next().value;
+      const right = this.parseTerm();
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  };
+
+  Parser.prototype.parseTerm = function(){
+    let left = this.parseUnary();
+    while (this.isSym("\u00D7") || this.isSym("\u00F7")){
+      const op = this.next().value;
+      const right = this.parseUnary();
+      if (op === "\u00D7"){ left = left * right; }
+      else { if (right === 0) throw new CalcError("Math ERROR"); left = left / right; }
+    }
+    return left;
+  };
+
+  Parser.prototype.parseUnary = function(){
+    if (this.isSym("-")){ this.next(); return -this.parseUnary(); }
+    return this.parsePower();
+  };
+
+  Parser.prototype.parsePower = function(){
+    let base = this.parsePostfix();
+    while (this.isSym("^") || this.isSym("E")){
+      const op = this.next().value;
+      const exp = this.parseUnary();
+      base = op === "^" ? Math.pow(base, exp) : base * Math.pow(10, exp);
+    }
+    return base;
+  };
+
+  Parser.prototype.parsePostfix = function(){
+    let val = this.parsePrimary(this._lastNumberHint);
+    for (;;){
+      const t = this.peek();
+      if (!t) break;
+      if (t.type === "FUNC" && t.value === "\u02E3\u221A("){
+        this.next();
+        const inner = this.parseExpression();
+        this.expectSym(")");
+        if (val === 0) throw new CalcError("Math ERROR");
+        val = Math.pow(inner, 1 / val);
+        continue;
+      }
+      if (t.type === "SYM" && t.value === "!"){ this.next(); val = factorial(val); continue; }
+      if (t.type === "SYM" && t.value === "%"){ this.next(); val = val / 100; continue; }
+      if (t.type === "SYM" && t.value === "\u00B2"){ this.next(); val = val * val; continue; }
+      if (t.type === "SYM" && t.value === "\u00B3"){ this.next(); val = val * val * val; continue; }
+      if (t.type === "SYM" && t.value === "\u207B\u00B9"){
+        this.next();
+        if (val === 0) throw new CalcError("Math ERROR");
+        val = 1 / val;
+        continue;
+      }
+      break;
+    }
+    return val;
+  };
+
+  Parser.prototype.parsePrimary = function(){
+    const t = this.peek();
+    if (!t) throw new CalcError("Syntax ERROR");
+
+    if (t.type === "NUM"){ this.next(); return parseFloat(t.value); }
+
+    if (t.type === "SYM"){
+      switch (t.value){
+        case "(": { this.next(); const v = this.parseExpression(); this.expectSym(")"); return v; }
+        case "\u03C0": this.next(); return Math.PI;
+        case "e": this.next(); return Math.E;
+        case "Ans": this.next(); return this.ctx.ans;
+        case "M": this.next(); return this.ctx.memory;
+      }
+    }
+
+    if (t.type === "FUNC"){
+      this.next();
+      const mode = this.ctx.angleMode;
+      const arg = () => { const v = this.parseExpression(); this.expectSym(")"); return v; };
+      switch (t.value){
+        case "sin(": return Math.sin(toRad(arg(), mode));
+        case "cos(": return Math.cos(toRad(arg(), mode));
+        case "tan(": return Math.tan(toRad(arg(), mode));
+        case "sin\u207B\u00B9(": { const a = arg(); if (a < -1 || a > 1) throw new CalcError("Math ERROR"); return fromRad(Math.asin(a), mode); }
+        case "cos\u207B\u00B9(": { const a = arg(); if (a < -1 || a > 1) throw new CalcError("Math ERROR"); return fromRad(Math.acos(a), mode); }
+        case "tan\u207B\u00B9(": return fromRad(Math.atan(arg()), mode);
+        case "log(": { const a = arg(); if (a <= 0) throw new CalcError("Math ERROR"); return Math.log10(a); }
+        case "ln(": { const a = arg(); if (a <= 0) throw new CalcError("Math ERROR"); return Math.log(a); }
+        case "10^(": return Math.pow(10, arg());
+        case "e^(": return Math.exp(arg());
+        case "\u221A(": { const a = arg(); if (a < 0) throw new CalcError("Math ERROR"); return Math.sqrt(a); }
+        case "\u221B(": return Math.cbrt(arg());
+      }
+    }
+
+    throw new CalcError("Syntax ERROR");
+  };
+
+  // Balances any unclosed "(" by appending ")" — CASIO calculators do this
+  // automatically at evaluation time so the user needn't close every paren.
+  function autoBalance(tokens){
+    let depth = 0;
+    for (const t of tokens){
+      if (t.type === "FUNC" || (t.type === "SYM" && t.value === "(")) depth++;
+      if (t.type === "SYM" && t.value === ")") depth--;
+    }
+    const out = tokens.slice();
+    while (depth > 0){ out.push({ type:"SYM", value:")" }); depth--; }
+    return out;
+  }
+
+  function evaluate(raw, ctx){
+    if (!raw || !raw.trim()) return 0;
+    let tokens = tokenize(raw);
+    tokens = insertImplicitMultiplication(tokens);
+    tokens = autoBalance(tokens);
+    const parser = new Parser(tokens, ctx);
+    const result = parser.parseExpression();
+    if (parser.pos !== tokens.length) throw new CalcError("Syntax ERROR");
+    if (!Number.isFinite(result)) throw new CalcError("Math ERROR");
+    return result;
+  }
+
+  window.CalcEngine = { evaluate: evaluate, CalcError: CalcError };
+
+})();
+
+/* =========================================================================
+   SECTION 2 — UI CONTROLLER
+   Owns on-screen state (expression text, cursor, SHIFT/ALPHA, memory, Ans,
+   angle mode) and wires button/keyboard input to the math engine.
+   ========================================================================= */
+(function(){
+
+  "use strict";
+
+  const exprLineEl   = document.getElementById("exprLine");
+  const resultLineEl = document.getElementById("resultLine");
+  const indShift = document.getElementById("ind-shift");
+  const indAlpha = document.getElementById("ind-alpha");
+  const indAngle = document.getElementById("ind-angle");
+  const indMem   = document.getElementById("ind-mem");
+  const indMode  = document.getElementById("ind-mode");
+
+  const state = {
+    expr: "",          // raw expression string (source of truth)
+    cursor: 0,          // caret index within expr
+    shift: false,
+    alpha: false,
+    angleMode: "DEG",   // DEG | RAD | GRA
+    memory: 0,
+    ans: 0,
+    setupOpen: false,
+    justEvaluated: false // true right after '=' so next digit starts fresh
+  };
+
+  // ---- small text-insertion helpers -------------------------------------
+  function insert(text){
+    state.expr = state.expr.slice(0, state.cursor) + text + state.expr.slice(state.cursor);
+    state.cursor += text.length;
+  }
+  function backspace(){
+    if (state.cursor <= 0) return;
+    state.expr = state.expr.slice(0, state.cursor - 1) + state.expr.slice(state.cursor);
+    state.cursor -= 1;
+  }
+  function clearAll(){
+    state.expr = "";
+    state.cursor = 0;
+    setResult("0", false);
+  }
+  function moveCursor(dir){
+    state.cursor = Math.max(0, Math.min(state.expr.length, state.cursor + dir));
+  }
+
+  function setResult(text, isError){
+    resultLineEl.textContent = text;
+    resultLineEl.classList.toggle("error", !!isError);
+  }
+
+  function formatNumber(n){
+    if (Object.is(n, -0)) n = 0;
+    if (Math.abs(n) !== 0 && (Math.abs(n) >= 1e10 || Math.abs(n) < 1e-9)){
+      return n.toExponential(6).replace(/\.?0+e/, "e");
+    }
+    let s = parseFloat(n.toPrecision(10)).toString();
+    return s;
+  }
+
+  function renderExpr(){
+    const before = state.expr.slice(0, state.cursor);
+    const after = state.expr.slice(state.cursor);
+    exprLineEl.innerHTML = (before || "").replace(/&/g,"&amp;").replace(/</g,"&lt;") +
+      "<span class=\"cursor\"></span>" +
+      (after || "").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    if (!state.expr) exprLineEl.innerHTML = "&nbsp;<span class=\"cursor\"></span>";
+  }
+
+  function renderIndicators(){
+    indShift.classList.toggle("active", state.shift);
+    indAlpha.classList.toggle("active", state.alpha);
+    indAngle.textContent = state.angleMode;
+    indAngle.classList.add("active");
+    indMem.classList.toggle("active", state.memory !== 0);
+    indMode.textContent = state.setupOpen ? "SETUP" : "COMP";
+  }
+
+  function liveEvaluate(){
+    // Show a preview of the result under the expression, like the real
+    // calculator's natural-display "walking" evaluation — but keep the
+    // expression itself untouched until '='.
+    if (!state.expr){ setResult("0", false); return; }
+    try{
+      const val = window.CalcEngine.evaluate(state.expr, { angleMode: state.angleMode, ans: state.ans, memory: state.memory });
+      setResult(formatNumber(val), false);
+    } catch(e){
+      // Don't show an error while still typing — only on '='.
+    }
+  }
+
+  function doEquals(){
+    try{
+      const val = window.CalcEngine.evaluate(state.expr, { angleMode: state.angleMode, ans: state.ans, memory: state.memory });
+      state.ans = val;
+      setResult(formatNumber(val), false);
+      state.expr = formatNumber(val);
+      state.cursor = state.expr.length;
+      state.justEvaluated = true;
+    } catch(err){
+      setResult(err && err.message ? err.message : "Syntax ERROR", true);
+      state.justEvaluated = false;
+    }
+  }
+
+  // ---- SETUP overlay (SHIFT+MODE): pick angle unit -----------------------
+  function openSetup(){
+    state.setupOpen = true;
+    exprLineEl.textContent = "1:Deg  2:Rad  3:Gra";
+    setResult("SETUP", false);
+    renderIndicators();
+  }
+  function closeSetupWith(choice){
+    state.angleMode = choice === "1" ? "DEG" : choice === "2" ? "RAD" : "GRA";
+    state.setupOpen = false;
+    renderIndicators();
+    renderExpr();
+    liveEvaluate();
+  }
+
+  // ---- key dispatch table --------------------------------------------------
+  // Each handler receives whether SHIFT is currently active; ALPHA is
+  // handled as a special case for the RCL key (inserts memory variable "M").
+  const DIGIT_KEYS = new Set(["0","1","2","3","4","5","6","7","8","9"]);
+
+  function pressKey(key){
+    // SETUP overlay intercepts numeric choices first
+    if (state.setupOpen){
+      if (["1","2","3"].includes(key)) { closeSetupWith(key); return; }
+      if (key === "AC" || key === "DEL") { state.setupOpen = false; renderIndicators(); renderExpr(); liveEvaluate(); return; }
+      return; // ignore everything else while the menu is open
+    }
+
+    const shifted = state.shift;
+    let consumedModifier = true; // most keys consume SHIFT/ALPHA after use
+
+    if (DIGIT_KEYS.has(key)){
+      if (state.justEvaluated) { state.expr = ""; state.cursor = 0; state.justEvaluated = false; }
+      insert(key);
+    } else {
+      switch (key){
+        case "SHIFT": state.shift = !state.shift; state.alpha = false; consumedModifier = false; break;
+        case "ALPHA": state.alpha = !state.alpha; state.shift = false; consumedModifier = false; break;
+
+        case "MODE":
+          if (shifted) { openSetup(); }
+          else { setResult("COMP", false); setTimeout(liveEvaluate, 500); }
+          break;
+
+        case "AC": clearAll(); state.justEvaluated = false; break;
+        case "DEL": backspace(); state.justEvaluated = false; break;
+        case "LEFT": moveCursor(-1); break;
+        case "RIGHT": moveCursor(1); break;
+        case "UP": moveCursor(-state.cursor); break;   // jump to start
+        case "DOWN": moveCursor(state.expr.length); break; // jump to end
+
+        case "DOT":
+          if (state.justEvaluated) { state.expr = ""; state.cursor = 0; state.justEvaluated = false; }
+          insert("."); break;
+
+        case "ADD": insert("+"); break;
+        case "SUB": insert("-"); break;
+        case "MUL": insert("\u00D7"); break;
+        case "DIV": insert("\u00F7"); break;
+        case "LPAREN": insert("("); break;
+        case "RPAREN": insert(")"); break;
+        case "COMMA": insert(","); break;
+        case "NEG": insert("-"); break;
+        case "PERCENT": insert("%"); break;
+        case "EXP10": insert("E"); break;
+        case "FRAC": insert("\u00F7("); insert(")"); state.cursor--; break; // a÷( b )
+
+        case "PI": insert("\u03C0"); break;
+        case "E_CONST": insert("e"); break;
+        case "ANS": insert("Ans"); break;
+
+        case "FACT": insert("!"); break;
+
+        case "SQ": shifted ? insert("\u00B3") : insert("\u00B2"); break;
+        case "INV": shifted ? insert("\u221B(") : insert("\u207B\u00B9"); break;
+        case "SQRT": shifted ? insert("\u221B(") : insert("\u221A("); break;
+        case "POW": shifted ? insert("\u02E3\u221A(") : insert("^"); break;
+
+        case "LOG": shifted ? insert("10^(") : insert("log("); break;
+        case "LN": shifted ? insert("e^(") : insert("ln("); break;
+        case "SIN": shifted ? insert("sin\u207B\u00B9(") : insert("sin("); break;
+        case "COS": shifted ? insert("cos\u207B\u00B9(") : insert("cos("); break;
+        case "TAN": shifted ? insert("tan\u207B\u00B9(") : insert("tan("); break;
+
+        case "STO": state.memory = safeCurrentValue(); flashResult("STO M"); break;
+        case "RCL":
+          if (state.alpha) { insert("M"); state.alpha = false; }
+          else if (shifted) { state.memory = 0; flashResult("MC"); }
+          else { insert("M"); }
+          break;
+        case "MPLUS": state.memory += safeCurrentValue(); flashResult("M+"); break;
+        case "MMINUS": state.memory -= safeCurrentValue(); flashResult("M-"); break;
+
+        case "EQUALS": doEquals(); break;
+
+        default: consumedModifier = false;
+      }
+    }
+
+    if (consumedModifier){ state.shift = false; if (key !== "RCL") state.alpha = false; }
+    renderIndicators();
+    renderExpr();
+    if (key !== "EQUALS") liveEvaluate();
+  }
+
+  function safeCurrentValue(){
+    try{ return window.CalcEngine.evaluate(state.expr, { angleMode: state.angleMode, ans: state.ans, memory: state.memory }); }
+    catch(e){ return state.ans; }
+  }
+  function flashResult(msg){
+    const prev = resultLineEl.textContent;
+    setResult(msg, false);
+    setTimeout(() => { renderExpr(); liveEvaluate(); }, 450);
+  }
+
+  // ---- wire up buttons -----------------------------------------------------
+  document.getElementById("keys").addEventListener("click", (e) => {
+    const btn = e.target.closest("button.key, .nav-pad button");
+    if (!btn) return;
+    const key = btn.getAttribute("data-key");
+    if (!key) return;
+    btn.classList.add("pressed");
+    setTimeout(() => btn.classList.remove("pressed"), 100);
+    pressKey(key);
+  });
+
+  // ---- keyboard support ------------------------------------------------
+  const KEYBOARD_MAP = {
+    "0":"0","1":"1","2":"2","3":"3","4":"4","5":"5","6":"6","7":"7","8":"8","9":"9",
+    ".":"DOT", "+":"ADD", "-":"SUB", "*":"MUL", "/":"DIV",
+    "(":"LPAREN", ")":"RPAREN", "^":"POW", "!":"FACT", "%":"PERCENT", ",":"COMMA",
+    "Enter":"EQUALS", "=":"EQUALS",
+    "Backspace":"DEL", "Escape":"AC",
+    "ArrowLeft":"LEFT", "ArrowRight":"RIGHT", "ArrowUp":"UP", "ArrowDown":"DOWN"
+  };
+  window.addEventListener("keydown", (e) => {
+    const mapped = KEYBOARD_MAP[e.key];
+    if (!mapped) return;
+    e.preventDefault();
+    pressKey(mapped);
+  });
+
+  // ---- initial paint ---------------------------------------------------
+  renderIndicators();
+  renderExpr();
+  setResult("0", false);
+
+})();
+</script>
+</body>
+</html>
